@@ -1,0 +1,219 @@
+# Model registry of the stand. One entry = one runnable configuration.
+# `id` is what clients pass as `model` (OpenAI dialect) and what reports cite.
+# Capabilities are DECLARED by the backend at load time and verified by
+# `ik-bench probe` — the UI shows only what the backend really returns
+# (ТЗ p.12, capability-driven UI).
+#
+# backend:      onnx-asr | faster-whisper | sherpa-onnx | whisper-cpp
+# model:        backend-specific name (onnx-asr hub id / faster-whisper size / sherpa package name / ggml file)
+# quantization: onnx-asr, sherpa-onnx: null | int8 ; faster-whisper: compute_type ; whisper-cpp: as in the file
+# languages:    ISO 639-1 the model is meant for; "auto" means language detection exists
+#
+# Where weights come from (binding, checked at load):
+#   repo + revision   Hugging Face repo downloaded at exactly that commit
+#   url + sha256      plain download, refused unless the sha256 matches
+# Attribution (shown in /v1/models, research 03):
+#   license, license_url, upstream (original weights, "repo@commit" when pinned).
+#   For whisper-cpp entries the ggml file is not on the Hub: `revision` is the
+#   upstream HF revision it was converted from, `sha256` pins the file itself.
+# sherpa-onnx only:
+#   model_type    nemo_transducer | nemo_ctc
+#   bpe_model     tokenizer that bpe.vocab is generated from (hotwords need it)
+
+defaults:
+  device: ${IK_DEVICE:-cpu}          # cpu | cuda
+  threads: ${IK_THREADS:-0}          # 0 = runtime default
+
+models:
+  # --- Russian: Sber GigaAM v3 (ТЗ p.11), onnx-asr ---
+  - id: gigaam-v3-e2e-rnnt
+    backend: onnx-asr
+    model: gigaam-v3-e2e-rnnt
+    repo: istupakov/gigaam-v3-onnx
+    revision: 322c3b29492673eb7d0b434bfa9dfb8653e34d02
+    quantization: int8
+    languages: [ru]
+    punctuation: true                # e2e = case + punctuation + normalization
+    license: MIT
+    license_url: https://huggingface.co/istupakov/gigaam-v3-onnx
+    upstream: ai-sage/GigaAM-v3@ec1dc1f01d0d627ab2c0d3acc1e235702300d95e
+  - id: gigaam-v3-e2e-ctc
+    backend: onnx-asr
+    model: gigaam-v3-e2e-ctc
+    repo: istupakov/gigaam-v3-onnx
+    revision: 322c3b29492673eb7d0b434bfa9dfb8653e34d02
+    quantization: int8
+    languages: [ru]
+    punctuation: true
+    license: MIT
+    license_url: https://huggingface.co/istupakov/gigaam-v3-onnx
+    upstream: ai-sage/GigaAM-v3@ec1dc1f01d0d627ab2c0d3acc1e235702300d95e
+  - id: gigaam-v3-rnnt
+    backend: onnx-asr
+    model: gigaam-v3-rnnt
+    repo: istupakov/gigaam-v3-onnx
+    revision: 322c3b29492673eb7d0b434bfa9dfb8653e34d02
+    quantization: int8
+    languages: [ru]
+    punctuation: false
+    license: MIT
+    license_url: https://huggingface.co/istupakov/gigaam-v3-onnx
+    upstream: ai-sage/GigaAM-v3@ec1dc1f01d0d627ab2c0d3acc1e235702300d95e
+  - id: gigaam-v3-ctc
+    backend: onnx-asr
+    model: gigaam-v3-ctc
+    repo: istupakov/gigaam-v3-onnx
+    revision: 322c3b29492673eb7d0b434bfa9dfb8653e34d02
+    quantization: int8
+    languages: [ru]
+    punctuation: false
+    license: MIT
+    license_url: https://huggingface.co/istupakov/gigaam-v3-onnx
+    upstream: ai-sage/GigaAM-v3@ec1dc1f01d0d627ab2c0d3acc1e235702300d95e
+
+  # --- GigaAM in sherpa-onnx: the runtime the Android app ships (ТЗ p.16) ---
+  # v4: RU+EN in one model; only the offline e2e head is exported to sherpa.
+  - id: gigaam-v4-e2e-rnnt
+    backend: sherpa-onnx
+    model: sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28
+    model_type: nemo_transducer
+    repo: csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28
+    revision: 963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1
+    quantization: int8               # encoder int8, decoder/joiner fp32 (as exported)
+    languages: [ru, en]
+    punctuation: true
+    bpe_model: {repo: ai-sage/GigaAM-v4, revision: 180301a192bb45bc2b2ca122e0d4aab24ffe7a96, file: e2e_tokenizer.model}
+    license: MIT
+    license_url: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28/blob/963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1/LICENSE
+    upstream: ai-sage/GigaAM-v4@180301a192bb45bc2b2ca122e0d4aab24ffe7a96
+  # v3 e2e in sherpa: parity check against the onnx-asr gigaam-v3-e2e-rnnt numbers.
+  - id: gigaam-v3-e2e-rnnt-sherpa
+    backend: sherpa-onnx
+    model: sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16
+    model_type: nemo_transducer
+    repo: csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16
+    revision: a6039be7cee829a9044a69ac0ebaf1c191217c97
+    quantization: int8
+    languages: [ru]
+    punctuation: true
+    # Unigram SentencePiece: sherpa's tokenizer for hotwords is BPE-style, so a
+    # hotword may split differently from the model's own segmentation.
+    bpe_model: {repo: ai-sage/GigaAM-v3, revision: 7655ad717f8122257385bb4b2f373db3697e8680, file: tokenizer.model}
+    license: MIT
+    license_url: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16/blob/a6039be7cee829a9044a69ac0ebaf1c191217c97/LICENSE
+    upstream: ai-sage/GigaAM-v3@7655ad717f8122257385bb4b2f373db3697e8680
+
+  # --- Multilingual RU+EN: NVIDIA Parakeet TDT 0.6B v3 (ТЗ p.11) ---
+  - id: parakeet-tdt-0.6b-v3
+    backend: onnx-asr
+    model: nemo-parakeet-tdt-0.6b-v3
+    repo: istupakov/parakeet-tdt-0.6b-v3-onnx
+    revision: 8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
+    quantization: int8
+    languages: [ru, en]
+    punctuation: true
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    upstream: nvidia/parakeet-tdt-0.6b-v3@541d1f99c6b0c3cd0b11a95167540bb8edefd82b
+  - id: parakeet-tdt-0.6b-v3-sherpa
+    backend: sherpa-onnx
+    model: sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+    model_type: nemo_transducer
+    repo: csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+    revision: ed5d745623472f97cfc2e6c2916ee248798fc5a8
+    quantization: int8               # dynamic int8, one scale per tensor (research 04 §3.3)
+    languages: [ru, en]
+    punctuation: true
+    # Only tokenizer.json is published outside the .nemo; it is BPE, ids = tokens.txt.
+    bpe_model: {repo: nvidia/parakeet-tdt-0.6b-v3, revision: 541d1f99c6b0c3cd0b11a95167540bb8edefd82b, file: tokenizer.json}
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    upstream: nvidia/parakeet-tdt-0.6b-v3@541d1f99c6b0c3cd0b11a95167540bb8edefd82b
+
+  # --- English baseline ---
+  - id: parakeet-tdt-0.6b-v2
+    backend: onnx-asr
+    model: nemo-parakeet-tdt-0.6b-v2
+    repo: istupakov/parakeet-tdt-0.6b-v2-onnx
+    revision: 0bbb45a3365852604aef28b538a8f066f4ccaa85
+    quantization: int8
+    languages: [en]
+    punctuation: true
+    license: CC-BY-4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    upstream: nvidia/parakeet-tdt-0.6b-v2@c00e38779b028d48624b08ab3d9909952db43901
+
+  # --- Whisper small / turbo (ТЗ p.11): prompt, beam, hotwords, word timestamps ---
+  - id: whisper-small
+    backend: faster-whisper
+    model: small
+    repo: Systran/faster-whisper-small
+    revision: 536b0662742c02347bc0e980a01041f333bce120
+    quantization: int8
+    languages: [auto]
+    punctuation: true
+    license: MIT
+    license_url: https://github.com/openai/whisper/blob/main/LICENSE
+    upstream: openai/whisper-small@973afd24965f72e36ca33b3055d56a652f456b4d
+  - id: whisper-large-v3-turbo
+    backend: faster-whisper
+    model: large-v3-turbo
+    # The Hub redirects this repo to dropbox-dash/faster-whisper-large-v3-turbo.
+    repo: mobiuslabsgmbh/faster-whisper-large-v3-turbo
+    revision: 0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf
+    quantization: int8
+    languages: [auto]
+    punctuation: true
+    license: MIT
+    license_url: https://github.com/openai/whisper/blob/main/LICENSE
+    upstream: openai/whisper-large-v3-turbo@41f01f3fe87f28c78e2fbf8b568835947dd65ed9
+
+  # --- FUTO baseline (ТЗ p.11, Q4): FUTO Keyboard's own voice input, whisper.cpp
+  # with ACFT-finetuned Whisper q8_0, decoded with FUTO's parameters. The ggml files
+  # and their sha256 are from FUTO's Models.kt (android-keyboard @ 0246cbe2).
+  - id: futo-whisper-base-acft
+    backend: whisper-cpp
+    model: base_acft_q8_0.bin        # FUTO "Multilingual-74", recommended by FUTO for Russian
+    url: https://voiceinput.futo.org/VoiceInput/base_acft_q8_0.bin
+    sha256: e44f352c9aa2c3609dece20c733c4ad4a75c28cd9ab07d005383df55fa96efc4
+    revision: fdd4cc9a78d47ea4bb010c2ccc7701f389fceff2
+    quantization: q8_0
+    languages: [auto]
+    punctuation: true
+    license: Apache-2.0
+    license_url: https://huggingface.co/futo-org/acft-whisper-base
+    upstream: futo-org/acft-whisper-base@fdd4cc9a78d47ea4bb010c2ccc7701f389fceff2
+  - id: futo-whisper-small-acft
+    backend: whisper-cpp
+    model: small_acft_q8_0.bin       # FUTO "Multilingual-244", FUTO's upper bound
+    url: https://voiceinput.futo.org/VoiceInput/small_acft_q8_0.bin
+    sha256: 15ef255465a6dc582ecf1ec651a4618c7ee2c18c05570bbe46493d248d465ac4
+    revision: a8f8b33e0a2799970c3b04d48e41fae5e052b41b
+    quantization: q8_0
+    languages: [auto]
+    punctuation: true
+    license: Apache-2.0
+    license_url: https://huggingface.co/futo-org/acft-whisper-small
+    upstream: futo-org/acft-whisper-small@a8f8b33e0a2799970c3b04d48e41fae5e052b41b
+
+  # --- Cheap streaming-oriented Russian candidates, for the latency floor ---
+  - id: t-one
+    backend: onnx-asr
+    model: t-tech/t-one
+    repo: t-tech/t-one
+    revision: 106f3b0b32a9e107eb613312e4ebc61ff3d53926
+    languages: [ru]
+    punctuation: false
+    license: Apache-2.0
+    license_url: https://huggingface.co/t-tech/T-one
+    upstream: t-tech/T-one@106f3b0b32a9e107eb613312e4ebc61ff3d53926
+  - id: vosk-small-ru
+    backend: onnx-asr
+    model: alphacep/vosk-model-small-ru
+    repo: alphacep/vosk-model-small-ru
+    revision: 4d68c4017bcfa44e2a79581f7933339e916a35da
+    languages: [ru]
+    punctuation: false
+    license: Apache-2.0
+    license_url: https://github.com/alphacep/vosk-api/blob/master/COPYING
+    upstream: alphacep/vosk-model-small-ru@4d68c4017bcfa44e2a79581f7933339e916a35da

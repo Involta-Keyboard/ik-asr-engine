@@ -1,0 +1,6 @@
+{"id": "001", "audio": "audio/001.wav", "reference": "Завтра встречаемся с Романом в офисе.", "language": "ru", "category": "names", "entities": ["Романом"]}
+{"id": "002", "audio": "audio/002.wav", "reference": "Вчера я прочитал интересный роман.", "language": "ru", "category": "names", "entities": []}
+{"id": "003", "audio": "audio/003.wav", "reference": "Нужно обсудить план проекта. Я подготовлю прототип до конца недели, а ты посмотри требования и пришли комментарии.", "language": "ru", "category": "plain", "entities": []}
+{"id": "004", "audio": "audio/004.wav", "reference": "Встреча перенесена на двадцать пятое декабря в пятнадцать тридцать.", "language": "ru", "category": "numbers", "entities": []}
+{"id": "005", "audio": "audio/005.wav", "reference": "Please review the pull request on GitHub before Friday.", "language": "en", "category": "plain", "entities": ["GitHub"]}
+{"id": "006", "audio": "audio/006.wav", "reference": "Tomorrow I will meet Roman at the office.", "language": "en", "category": "names", "entities": ["Roman"]}

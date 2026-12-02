@@ -1,0 +1,9 @@
+Involta Keyboard ASR engine
+Copyright 2026 Involta Keyboard authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The engine downloads third-party speech models at runtime; they are not part of
+this repository. Each model's licence, upstream and pinned revision are recorded
+in models.yaml (`license`, `license_url`, `upstream`, `revision`); see also
+docs/research/03-asr-licenses.md.

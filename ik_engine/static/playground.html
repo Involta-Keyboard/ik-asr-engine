@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech Playground</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --ink: #111; --muted: #9ca3af; --line: #e5e7eb;
+    --accent: #2563eb; --danger: #dc2626; --chip: #eef2ff; --hl: #fde68a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --panel: #181b21; --ink: #f3f4f6; --muted: #6b7280; --line: #2a2f38;
+            --accent: #60a5fa; --danger: #f87171; --chip: #1e2533; --hl: #854d0e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  .layout { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  /* Phone imitation: the IME full-screen editor from the ТЗ (p.4–p.8), no keyboard. */
+  .phone { background: var(--panel); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; height: 720px; position: relative; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 14px 18px; min-height: 56px; border-bottom: 1px solid var(--line); }
+  .topbar .spacer { flex: 1; }
+  .pill { border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  .pill.dark { background: var(--ink); color: var(--panel); }
+  .pill.link { background: none; color: var(--accent); font-size: 16px; }
+  .pill.mic { background: var(--accent); color: #fff; }
+  .wave { width: 22px; height: 18px; display: inline-flex; gap: 2px; align-items: center; }
+  .wave i { width: 3px; background: var(--danger); border-radius: 2px; animation: w 0.9s infinite ease-in-out; }
+  .wave i:nth-child(2) { animation-delay: .15s } .wave i:nth-child(3) { animation-delay: .3s } .wave i:nth-child(4) { animation-delay: .45s }
+  @keyframes w { 0%,100% { height: 4px } 50% { height: 18px } }
+  .doc { flex: 1; overflow-y: auto; padding: 18px 20px 120px; font: 500 26px/32px Georgia, Tinos, serif; user-select: none; touch-action: none; }
+  .doc .w { border-radius: 4px; cursor: pointer; }
+  .doc .w:hover { background: var(--chip); }
+  .doc .w.active { background: var(--hl); }
+  .doc .w.low { text-decoration: underline dotted var(--muted); text-underline-offset: 6px; }
+  .doc .tail { color: var(--muted); }
+  .doc .empty { color: var(--muted); font: 16px system-ui, sans-serif; }
+  /* Drum (ТЗ p.4 03A variant: Удалить / candidates / Заменить inside the list). */
+  .drum { position: absolute; left: 20px; right: 20px; background: color-mix(in srgb, var(--panel) 80%, transparent);
+          backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 14px;
+          box-shadow: 0 12px 32px rgba(0,0,0,.18); font: 500 22px/42px Georgia, Tinos, serif; overflow: hidden; display: none; }
+  .drum div { padding: 0 16px; height: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drum .sel { background: var(--chip); outline: 1px solid var(--accent); }
+  .drum .del { color: var(--danger); } .drum .man { color: var(--accent); }
+  .drum .src { float: right; font: 11px/42px system-ui; color: var(--muted); }
+  .bottombar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 12px 16px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .chat { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-height: 48px; white-space: pre-wrap; }
+  .chat .ph { color: var(--muted); }
+  .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  label { display: block; margin: 6px 0 2px; color: var(--muted); font-size: 12px; }
+  select, input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  textarea { min-height: 90px; font: 12px ui-monospace, monospace; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checks label { display: inline-flex; gap: 6px; align-items: center; margin: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 12px; cursor: pointer; }
+  .metrics { font: 12px ui-monospace, monospace; white-space: pre-wrap; max-height: 260px; overflow: auto; overflow-wrap: anywhere; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tag { font-size: 11px; color: var(--muted); }
+  input[type=text].manual { position: absolute; left: 20px; right: 20px; display: none; font: 500 22px Georgia, Tinos, serif; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <section>
+    <div class="phone" id="phone">
+      <div class="topbar" id="topbar"></div>
+      <div class="doc" id="doc"><div class="empty">Нажмите «Диктовать» или загрузите аудио справа.</div></div>
+      <div class="drum" id="drum"></div>
+      <input type="text" class="manual" id="manual" placeholder="Введите замену, Enter — заменить, Esc — отмена">
+      <div class="bottombar"><button class="pill link" id="undo">← Отменить</button><button class="pill link" id="commit">Далее →</button></div>
+    </div>
+    <div class="chat" id="chat"><span class="ph">Поле «Сообщение…» стороннего приложения — сюда «Далее →» вставляет текст.</span></div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>Распознавание</h3>
+      <label for="asrModel">Модель (стриминг + финализация)</label>
+      <select id="asrModel"></select>
+      <div class="row">
+        <div style="flex:1"><label for="lang">Язык</label>
+          <select id="lang"><option value="ru">ru</option><option value="en">en</option><option value="">auto</option></select></div>
+        <div style="flex:1"><label for="step">Шаг partial, с</label><input type="text" id="step" value="0.8"></div>
+      </div>
+      <label for="file">или файл (WAV/MP3/OGG…)</label>
+      <input type="file" id="file" accept="audio/*">
+      <div class="tag" id="modelInfo"></div>
+    </div>
+    <div class="card">
+      <h3>Подсказки барабана</h3>
+      <div class="checks" id="sources"></div>
+      <label for="dict">Персональный словарь (JSON)</label>
+      <textarea id="dict">[{"word": "Роман", "heard": ["роман", "романом"], "weight": 1}, {"word": "GitHub", "heard": ["гитхаб", "гит хаб"], "weight": 1}]</textarea>
+      <div class="row" style="margin-top:6px"><button class="pill dark" id="saveDict">Сохранить словарь</button><span class="tag" id="dictState"></span></div>
+    </div>
+    <div class="card"><h3>Замеры</h3><div class="metrics" id="metrics"></div></div>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { words: [], sessionId: null, history: [], recording: false, ws: null, ctx: null, stream: null, t0: 0, timer: null, models: [] };
+const log = (line) => { const m = $("metrics"); m.textContent = `${new Date().toLocaleTimeString()} ${line}\n` + m.textContent; };
+// Relative to the page, so the engine works behind any path prefix.
+const BASE = location.pathname.replace(/[^/]*$/, "");
+const api = (path, opts = {}) => fetch(BASE + path.replace(/^\//, ""), opts).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json(); });
+
+// ---------- models & sources ----------
+async function loadModels() {
+  const { data } = await api("/v1/models");
+  const first = !state.models.length;
+  const keepModel = $("asrModel").value;
+  const keepSources = first ? null : new Set(selectedSources());
+  state.models = data;
+  $("asrModel").innerHTML = data.map((m) => `<option value="${m.id}">${m.id} · ${m.languages.join("/")} · ${m.device}</option>`).join("");
+  const preferred = data.find((m) => m.id === "gigaam-v3-e2e-rnnt") || data[0];
+  if (preferred) $("asrModel").value = first ? preferred.id : keepModel;
+  const srcs = [["case", "регистр"], ["dictionary", "словарь"], ...data.map((m) => [`asr:${m.id}`, `↻ ${m.id}`])];
+  // Refreshing the list (load times, errors) must not undo the user's picks.
+  const on = keepSources || new Set(["case", "dictionary", "asr:parakeet-tdt-0.6b-v3", "asr:whisper-small"]);
+  $("sources").innerHTML = srcs.map(([v, t]) => `<label><input type="checkbox" value="${v}" ${on.has(v) ? "checked" : ""}>${t}</label>`).join("");
+  showModelInfo();
+}
+function showModelInfo() {
+  const m = state.models.find((x) => x.id === $("asrModel").value);
+  if (!m) return;
+  const caps = m.capabilities ? Object.entries(m.capabilities).filter(([, v]) => v === true).map(([k]) => k).join(", ") : "не загружена";
+  $("modelInfo").textContent = `${m.backend} · ${m.model} · ${m.quantization || "fp32"} · ${caps}${m.load_ms ? ` · загрузка ${Math.round(m.load_ms)} мс` : ""}${m.error ? ` · ОШИБКА: ${m.error}` : ""}`;
+}
+$("asrModel").onchange = showModelInfo;
+const selectedSources = () => [...$("sources").querySelectorAll("input:checked")].map((i) => i.value);
+
+$("saveDict").onclick = async () => {
+  try { await api("/v1/dictionary", { method: "PUT", headers: { "content-type": "application/json" }, body: $("dict").value }); $("dictState").textContent = "сохранено"; }
+  catch (e) { $("dictState").textContent = e.message; }
+};
+
+// ---------- top bar ----------
+function renderTopbar() {
+  const tb = $("topbar");
+  if (state.recording) {
+    tb.innerHTML = `<span class="wave"><i></i><i></i><i></i><i></i></span><span id="clock">00:00</span><span class="spacer"></span><button class="pill dark" id="stop">Стоп</button>`;
+    $("stop").onclick = stopRecording;
+  } else {
+    tb.innerHTML = `<button class="pill mic" id="mic">🎙 Диктовать</button><span class="spacer"></span>`;
+    $("mic").onclick = startRecording;
+  }
+}
+
+// ---------- document ----------
+function renderDoc(stable = null, partial = "") {
+  const doc = $("doc");
+  if (stable !== null) {
+    doc.innerHTML = `<span>${esc(stable)}</span> <span class="tail">${esc(partial)}</span>`;
+    doc.scrollTop = doc.scrollHeight;
+    return;
+  }
+  if (!state.words.length) { doc.innerHTML = `<div class="empty">Пусто.</div>`; return; }
+  doc.innerHTML = state.words.map((w, i) => `<span class="w${w.logprob != null && w.logprob < -0.7 ? " low" : ""}" data-i="${i}">${esc(w.word)}</span>`).join(" ");
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const docText = () => state.words.map((w) => w.word).join(" ");
+const pushHistory = () => state.history.push(JSON.stringify(state.words));
+
+// ---------- recording: mic → 16 kHz PCM16 → WS ----------
+const WORKLET = `class P extends AudioWorkletProcessor { process(inputs) { const ch = inputs[0][0]; if (ch) { const out = new Int16Array(ch.length); for (let i = 0; i < ch.length; i++) { const s = Math.max(-1, Math.min(1, ch[i])); out[i] = s < 0 ? s * 32768 : s * 32767; } this.port.postMessage(out.buffer, [out.buffer]); } return true; } } registerProcessor("pcm16", P);`;
+
+async function startRecording() {
+  closeDrum();
+  const model = $("asrModel").value;
+  const qs = new URLSearchParams({ model, language: $("lang").value, step: $("step").value });
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}${BASE}v1/stream?${qs}`);
+  ws.binaryType = "arraybuffer";
+  state.ws = ws;
+  ws.onmessage = (ev) => onStreamMessage(JSON.parse(ev.data));
+  ws.onerror = () => log("WS ошибка");
+  await new Promise((res, rej) => { ws.onopen = res; setTimeout(() => rej(new Error("WS timeout")), 5000); });
+  state.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  state.ctx = new AudioContext({ sampleRate: 16000 });
+  await state.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  const node = new AudioWorkletNode(state.ctx, "pcm16");
+  node.port.onmessage = (e) => { if (ws.readyState === 1 && state.recording) ws.send(e.data); };
+  state.ctx.createMediaStreamSource(state.stream).connect(node);
+  state.recording = true; state.t0 = performance.now(); state.words = [];
+  renderTopbar(); renderDoc("", "");
+  state.timer = setInterval(() => { const s = Math.floor((performance.now() - state.t0) / 1000); const c = $("clock"); if (c) c.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 250);
+  log(`запись: ${model}`);
+}
+
+function stopRecording() {
+  state.recording = false;
+  clearInterval(state.timer);
+  state.stream?.getTracks().forEach((t) => t.stop());
+  state.ctx?.close();
+  state.stopAt = performance.now();
+  state.ws?.send(JSON.stringify({ type: "stop" }));
+  renderTopbar();
+}
+
+function onStreamMessage(m) {
+  if (m.type === "ready") log(`модель готова: ${m.model}`);
+  else if (m.type === "partial") { renderDoc(m.stable, m.partial); }
+  else if (m.type === "final") {
+    state.words = m.words; state.sessionId = m.session_id; state.history = [];
+    renderDoc();
+    const wall = state.stopAt ? Math.round(performance.now() - state.stopAt) : null;
+    log(`финал: ${m.duration.toFixed(1)} с аудио · первый текст ${Math.round(m.first_text_ms ?? -1)} мс от начала · финализация ${m.finalize_ms} мс (стоп→текст ${wall} мс) · RTF ${(m.finalize_ms / 1000 / m.duration).toFixed(3)}`);
+    loadModels();
+  } else if (m.type === "error") log(`ошибка: ${m.error}`);
+}
+
+// ---------- file upload ----------
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  closeDrum();
+  const fd = new FormData();
+  fd.append("file", f); fd.append("model", $("asrModel").value);
+  if ($("lang").value) fd.append("language", $("lang").value);
+  log(`файл ${f.name} → ${$("asrModel").value}…`);
+  try {
+    const r = await api("/v1/audio/transcriptions", { method: "POST", body: fd });
+    const lp = r.x_ik.logprobs || [];
+    state.words = r.words.map((w, i) => ({ ...w, logprob: lp[i] })); state.sessionId = r.x_ik.session_id; state.history = [];
+    renderDoc();
+    log(`файл: ${r.duration.toFixed(1)} с · ${r.x_ik.infer_ms} мс · RTF ${r.x_ik.rtf} · ${JSON.stringify(r.x_ik.runtime)}`);
+    loadModels();
+  } catch (err) { log(`ошибка: ${err.message}`); }
+  e.target.value = "";
+};
+
+// ---------- drum: touch word → drag vertically → release applies (ТЗ p.7, p.10) ----------
+const ROW = 42;
+let drum = null; // { index, rows: [{text, kind, sources}], sel, startY, dragged }
+
+async function openDrum(index, startY) {
+  const span = $("doc").querySelector(`[data-i="${index}"]`);
+  document.querySelectorAll(".w.active").forEach((x) => x.classList.remove("active"));
+  span.classList.add("active");
+  const word = state.words[index].word;
+  drum = { index, rows: [{ text: "Удалить", kind: "del" }, { text: word, kind: "cur" }, { text: "…", kind: "wait" }, { text: "Заменить", kind: "man" }], sel: 1, startY, dragged: false };
+  drawDrum(span);
+  const t0 = performance.now();
+  try {
+    const r = await api(`/v1/sessions/${state.sessionId}/suggest`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ index, sources: selectedSources() }) });
+    if (!drum || drum.index !== index) return;
+    const cands = r.candidates.map((c) => ({ text: c.text, kind: "cand", sources: c.sources }));
+    // Order is fixed once shown: never reshuffle under the finger (ТЗ p.9).
+    drum.rows = [{ text: "Удалить", kind: "del" }, { text: word, kind: "cur" }, ...cands, { text: "Заменить", kind: "man" }];
+    drawDrum(span);
+    const errs = Object.keys(r.errors).length ? ` · ошибки ${JSON.stringify(r.errors)}` : "";
+    log(`барабан «${word}»: ${cands.length} вар. за ${Math.round(performance.now() - t0)} мс · по источникам ${JSON.stringify(r.timings_ms)}${errs}`);
+  } catch (e) { log(`подсказки: ${e.message}`); }
+}
+
+function drawDrum(span) {
+  const el = $("drum");
+  el.innerHTML = drum.rows.map((r, i) => `<div class="${r.kind === "del" ? "del" : r.kind === "man" ? "man" : ""} ${i === drum.sel ? "sel" : ""}">${esc(r.text)}${r.sources ? `<span class="src">${r.sources.map((s) => s.replace("asr:", "")).join(", ")}</span>` : ""}</div>`).join("");
+  const phone = $("phone").getBoundingClientRect(), s = span.getBoundingClientRect();
+  let top = s.bottom - phone.top + 6;
+  const h = drum.rows.length * ROW;
+  if (top + h > phone.height - 64) top = Math.max(60, s.top - phone.top - h - 6);
+  el.style.top = `${top}px`; el.style.display = "block";
+}
+
+function closeDrum() { drum = null; $("drum").style.display = "none"; document.querySelectorAll(".w.active").forEach((x) => x.classList.remove("active")); }
+
+function applyRow(row) {
+  const i = drum.index;
+  if (row.kind === "del") { pushHistory(); state.words.splice(i, 1); }
+  else if (row.kind === "cand") { pushHistory(); state.words[i] = { ...state.words[i], word: row.text, logprob: 0 }; }
+  else if (row.kind === "man") { openManual(i); return; }
+  closeDrum(); renderDoc();
+}
+
+function openManual(i) {
+  const span = $("doc").querySelector(`[data-i="${i}"]`);
+  const phone = $("phone").getBoundingClientRect(), s = span.getBoundingClientRect();
+  const inp = $("manual");
+  inp.style.top = `${s.bottom - phone.top + 6}px`; inp.style.display = "block"; inp.value = state.words[i].word; inp.dataset.i = i;
+  $("drum").style.display = "none"; inp.focus(); inp.select();
+}
+$("manual").onkeydown = (e) => {
+  const inp = $("manual");
+  if (e.key === "Enter") { pushHistory(); const i = +inp.dataset.i; const v = inp.value.trim(); if (v) state.words[i] = { ...state.words[i], word: v, logprob: 0 }; else state.words.splice(i, 1); inp.style.display = "none"; closeDrum(); renderDoc(); }
+  if (e.key === "Escape") { inp.style.display = "none"; closeDrum(); }
+};
+
+$("doc").addEventListener("pointerdown", (e) => {
+  const w = e.target.closest(".w");
+  if (!w || state.recording) { closeDrum(); return; }
+  const i = +w.dataset.i;
+  if (drum && drum.index === i) return;
+  e.preventDefault();
+  $("doc").setPointerCapture(e.pointerId);
+  openDrum(i, e.clientY);
+});
+$("doc").addEventListener("pointermove", (e) => {
+  if (!drum || !e.buttons) return;
+  const dy = drum.startY - e.clientY; // up = positive = through candidates
+  if (Math.abs(dy) < 10 && !drum.dragged) return;  // touch slop
+  drum.dragged = true;
+  const sel = Math.max(0, Math.min(drum.rows.length - 1, 1 + Math.round(dy / ROW)));
+  if (sel !== drum.sel) { drum.sel = sel; navigator.vibrate?.(8); drawDrum($("doc").querySelector(`[data-i="${drum.index}"]`)); }
+});
+$("doc").addEventListener("pointerup", () => {
+  if (!drum) return;
+  if (drum.dragged) { const row = drum.rows[drum.sel]; if (row.kind === "wait" || row.kind === "cur") closeDrum(); else applyRow(row); }
+  // Plain click keeps the drum open for mouse users; pick a row by clicking it.
+});
+$("drum").addEventListener("click", (e) => {
+  const idx = [...$("drum").children].indexOf(e.target.closest("div"));
+  if (!drum || idx < 0) return;
+  const row = drum.rows[idx];
+  if (row.kind === "cur" || row.kind === "wait") closeDrum(); else applyRow(row);
+});
+
+$("undo").onclick = () => { if (!state.history.length) return; state.words = JSON.parse(state.history.pop()); closeDrum(); renderDoc(); };
+$("commit").onclick = () => { if (!state.words.length) return; $("chat").textContent = docText(); log("Далее → вставлено в поле (не отправлено)"); };
+
+renderTopbar();
+loadModels().catch((e) => log(`модели: ${e.message}`));
+</script>
+</body>
+</html>

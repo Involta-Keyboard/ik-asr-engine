@@ -1,0 +1,46 @@
+[project]
+name = "ik-asr-engine"
+version = "0.1.0"
+description = "Involta Keyboard ASR stand engine: one registry of local ASR models on CPU or GPU"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+# One of cpu/gpu picks the ONNX Runtime build; both pull onnx-asr.
+cpu = ["onnx-asr[cpu,hub]>=0.12,<0.13"]
+gpu = ["onnx-asr[gpu,hub]>=0.12,<0.13"]
+whisper = ["faster-whisper>=1.2,<1.3"]
+# sherpa-onnx is the Android runtime (ТЗ p.16); >=2.0.2 is required for the TDT
+# beam fix (#4084). sentencepiece generates bpe.vocab for hotwords; the hub
+# client downloads the sherpa packages and the ggml weights.
+sherpa = ["sherpa-onnx==2.0.3", "sentencepiece==0.2.3", "huggingface-hub>=0.24"]
+# whisper.cpp through pywhispercpp: the FUTO baseline (ACFT Whisper, ggml q8_0).
+whispercpp = ["pywhispercpp==1.5.1", "huggingface-hub>=0.24"]
+bench = ["jiwer>=3.0", "httpx>=0.27"]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+ik-engine = "ik_engine.server:main"
+ik-bench = "ik_engine.bench:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ik_engine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: loads real weights from the local cache; skipped when they are not cached"]
+
+[tool.setuptools.package-data]
+ik_engine = ["static/*"]

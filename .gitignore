@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.DS_Store
+.env
+.env.local
+# Model weights and caches (HF cache, ggml downloads, generated bpe.vocab)
+models/
+.cache/
+*.onnx
+*.gguf
+*.bin
+third_party/
